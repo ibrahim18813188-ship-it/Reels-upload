@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تدشين فريق نِجدة</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Tahoma, Arial, sans-serif; }
+  video { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; }
+  #film { opacity: 0; }
+  body.show { cursor: none; }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           background: radial-gradient(circle at 50% 45%, #12346a, #030a18 75%); color: #fff; text-align: center; z-index: 5; cursor: pointer; }
+  #start h1 { font-size: 44px; margin: 0 0 18px; }
+  #start p { font-size: 22px; color: #bcd6f0; margin: 6px 0; line-height: 1.7; }
+  #start .go { margin-top: 34px; padding: 18px 46px; font-size: 28px; border-radius: 40px; background: #d9303d; color: #fff; border: 0; cursor: pointer; }
+  #status { position: fixed; bottom: 10px; left: 12px; color: #6f8fb3; font-size: 13px; z-index: 6; opacity: .0; transition: opacity .4s; }
+  body.ops #status { opacity: .8; }
+</style>
+</head>
+<body>
+<video id="wait" src="waiting.mp4" loop playsinline preload="auto"></video>
+<video id="film" src="film.mp4" playsinline preload="auto"></video>
+
+<div id="start">
+  <h1>تدشين فريق نِجدة</h1>
+  <p>هذه الشاشة للفني فقط</p>
+  <p>اضغط الزر بالأسفل لبدء العرض بملء الشاشة — ستظهر شاشة زر التدشين</p>
+  <p>بعدها: أي ضغطة (ماوس / لمس / ريموت العرض / مسطرة / Enter) تشغّل فيلم التدشين</p>
+  <p style="font-size:17px;color:#8aa9c9">R = رجوع لشاشة الزر &nbsp;•&nbsp; Esc = خروج من ملء الشاشة</p>
+  <button class="go" id="go">ابدأ العرض</button>
+</div>
+<div id="status"></div>
+
+<script>
+  const wait = document.getElementById('wait');
+  const film = document.getElementById('film');
+  const start = document.getElementById('start');
+  const status = document.getElementById('status');
+  let stage = 'setup';   // setup -> waiting -> playing
+
+  function say(t) { status.textContent = t; }
+  function fullscreen() {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  }
+
+  function toWaiting() {
+    stage = 'waiting';
+    film.pause(); film.currentTime = 0; film.style.opacity = 0;
+    wait.style.opacity = 1; wait.muted = false; wait.currentTime = 0;
+    wait.play().catch(() => { wait.muted = true; wait.play(); });
+    document.body.classList.add('show');
+    say('شاشة الزر جاهزة');
+  }
+
+  function launch() {
+    if (stage !== 'waiting') return;
+    stage = 'playing';
+    film.currentTime = 0; film.muted = false;
+    const p = film.play();
+    const reveal = () => { film.style.opacity = 1; wait.pause(); };
+    film.addEventListener('playing', reveal, { once: true });
+    if (p) p.catch(err => { say('تعذّر التشغيل: ' + err.message); stage = 'waiting'; });
+    say('الفيلم يعمل');
+  }
+
+  document.getElementById('go').addEventListener('click', e => {
+    e.stopPropagation();
+    fullscreen();
+    start.style.display = 'none';
+    // warm up the film so the first frame is ready
+    film.muted = true; film.play().then(() => { film.pause(); film.currentTime = 0; }).catch(() => {});
+    toWaiting();
+  });
+
+  // any click / touch on the show screen launches
+  window.addEventListener('pointerdown', e => {
+    if (stage === 'waiting' && start.style.display === 'none') launch();
+  });
+
+  window.addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'r' || k === 'R' || k === 'ر') { if (stage !== 'setup') toWaiting(); return; }
+    if (k === 'o' || k === 'O') { document.body.classList.toggle('ops'); return; }
+    if (stage === 'waiting' && [' ', 'Enter', 'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', 'ArrowDown', 'b', 'B', '.'].includes(k)) {
+      e.preventDefault(); launch();
+    }
+  });
+
+  film.addEventListener('ended', () => { say('انتهى الفيلم — اضغط R للرجوع'); });
+  film.addEventListener('error', () => { say('ملف film.mp4 غير موجود بجانب الصفحة'); alertMissing('film.mp4'); });
+  wait.addEventListener('error', () => { alertMissing('waiting.mp4'); });
+  function alertMissing(n) {
+    const d = document.createElement('p');
+    d.style.cssText = 'color:#ffb3b3;font-size:20px';
+    d.textContent = 'تنبيه: الملف ' + n + ' غير موجود في نفس المجلد مع هذه الصفحة';
+    start.appendChild(d);
+  }
+</script>
+</body>
+</html>
